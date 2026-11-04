@@ -1,0 +1,145 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Komodo</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        overflow: auto;
+        background: transparent;
+        color: var(--surface-foreground, var(--oc-fg, inherit));
+        font-family: var(--font-sans, var(--oc-font, system-ui, sans-serif));
+        font-size: 12px;
+      }
+      #root {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 100%;
+        padding: 8px 10px;
+        box-sizing: border-box;
+      }
+      .status-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .status-title {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+      }
+      .spacer {
+        flex: 1 1 auto;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+        gap: 6px;
+      }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 7px 9px;
+        border: 1px solid var(--interactive-border, var(--oc-border, rgba(127, 127, 127, 0.22)));
+        border-radius: var(--radius, var(--oc-radius, 8px));
+        background: var(--surface-muted, var(--oc-muted-surface, rgba(127, 127, 127, 0.06)));
+        min-width: 0;
+        border-top-width: 2px;
+      }
+      .tile[data-tone="success"] {
+        border-top-color: var(--status-success, var(--oc-success, #2f9e44));
+      }
+      .tile[data-tone="warning"] {
+        border-top-color: var(--status-warning, var(--oc-warning, #e8890c));
+      }
+      .tile[data-tone="error"] {
+        border-top-color: var(--status-error, var(--oc-error, #e5484d));
+      }
+      .tile[data-tone="info"] {
+        border-top-color: var(--status-info, var(--oc-info, #3e8ef7));
+      }
+      .tile-top {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+      }
+      .dot {
+        flex: 0 0 auto;
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--surface-muted-foreground, var(--oc-muted, #888));
+      }
+      .dot[data-tone="success"] {
+        background: var(--status-success, var(--oc-success, #2f9e44));
+      }
+      .dot[data-tone="warning"] {
+        background: var(--status-warning, var(--oc-warning, #e8890c));
+      }
+      .dot[data-tone="error"] {
+        background: var(--status-error, var(--oc-error, #e5484d));
+      }
+      .dot[data-tone="info"] {
+        background: var(--status-info, var(--oc-info, #3e8ef7));
+      }
+      .tile-label {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--surface-muted-foreground, var(--oc-muted, #888));
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tile-value {
+        font-size: 15px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+      }
+      .tile-value .of {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--surface-muted-foreground, var(--oc-muted, #888));
+      }
+      .muted {
+        margin: 0;
+        font-size: 11px;
+        color: var(--surface-muted-foreground, var(--oc-muted, #888));
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .muted[data-tone="error"] {
+        color: var(--status-error, var(--oc-error, #e5484d));
+      }
+      .muted[data-tone="warning"] {
+        color: var(--status-warning, var(--oc-warning, #e8890c));
+      }
+      .muted[data-tone="success"] {
+        color: var(--status-success, var(--oc-success, #2f9e44));
+      }
+      .centered {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="main.js"></script>
+  </body>
+</html>

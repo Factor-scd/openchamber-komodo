@@ -1,0 +1,1041 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Komodo</title>
+    <style>
+      :root {
+        --kd-space-1: 4px;
+        --kd-space-2: 8px;
+        --kd-space-3: 12px;
+        --kd-space-4: 16px;
+        --kd-space-5: 20px;
+        --kd-space-6: 28px;
+        --kd-font-xs: 11px;
+        --kd-font-sm: 12px;
+        --kd-font-md: 13px;
+        --kd-font-lg: 15px;
+        --kd-font-xl: 18px;
+        --kd-line: var(--interactive-border, var(--oc-border, rgba(127, 127, 127, 0.22)));
+        --kd-line-soft: var(--interactive-border, var(--oc-border, rgba(127, 127, 127, 0.14)));
+        --kd-bg: var(--surface-background, var(--oc-bg, transparent));
+        --kd-elevated: var(--surface-elevated, var(--oc-elevated, transparent));
+        --kd-muted-bg: var(--surface-muted, var(--oc-muted-surface, rgba(127, 127, 127, 0.07)));
+        --kd-fg: var(--surface-foreground, var(--oc-fg, inherit));
+        --kd-muted: var(--surface-muted-foreground, var(--oc-muted, #8a8a8a));
+        --kd-radius: var(--radius, var(--oc-radius, 10px));
+        --kd-radius-sm: calc(var(--radius, var(--oc-radius, 10px)) - 3px);
+        --kd-accent: var(--primary, var(--oc-primary, currentColor));
+        --kd-success: var(--status-success, var(--oc-success, #2f9e44));
+        --kd-warning: var(--status-warning, var(--oc-warning, #e8890c));
+        --kd-error: var(--status-error, var(--oc-error, #e5484d));
+        --kd-info: var(--status-info, var(--oc-info, #3e8ef7));
+        --kd-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px -6px rgba(0, 0, 0, 0.12);
+        --kd-mono: var(--font-mono, var(--oc-mono, ui-monospace, SFMono-Regular, Menlo, monospace));
+        --kd-sans: var(--font-sans, var(--oc-font, system-ui, -apple-system, sans-serif));
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: var(--kd-bg);
+        color: var(--kd-fg);
+        font-family: var(--kd-sans);
+        font-size: var(--kd-font-md);
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+      }
+      :focus-visible {
+        outline: 2px solid var(--interactive-focus-ring, var(--oc-focus, var(--kd-info)));
+        outline-offset: 1px;
+        border-radius: 4px;
+      }
+
+      /* ---- Header ---- */
+      .komodo-header {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+        flex: 0 0 auto;
+        padding: 10px var(--kd-space-4);
+        border-bottom: 1px solid var(--kd-line);
+        background: var(--kd-elevated);
+      }
+      .komodo-brand {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+        min-width: 0;
+      }
+      .komodo-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--kd-accent) 16%, transparent);
+        color: var(--kd-accent);
+        font-size: 13px;
+        font-weight: 700;
+        flex: 0 0 auto;
+      }
+      .komodo-title {
+        margin: 0;
+        font-size: var(--kd-font-md);
+        font-weight: 650;
+        letter-spacing: 0.01em;
+      }
+      .komodo-status {
+        display: flex;
+        align-items: center;
+      }
+      .komodo-spacer {
+        flex: 1 1 auto;
+      }
+      .komodo-settings {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+      }
+
+      .komodo-body {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      /* ---- Tabs ---- */
+      .komodo-tabbar {
+        flex: 0 0 auto;
+        padding: 8px var(--kd-space-4) 0;
+        overflow-x: auto;
+        border-bottom: 1px solid var(--kd-line);
+        background: var(--kd-bg);
+        scrollbar-width: thin;
+      }
+      .komodo-tabbar .oc-sdk-tabs {
+        gap: 2px;
+        padding: 0;
+      }
+      .komodo-tabbar .oc-sdk-tab {
+        border-radius: 8px 8px 0 0;
+        border-bottom: 2px solid transparent;
+        color: var(--kd-muted);
+      }
+      .komodo-tabbar .oc-sdk-tab[aria-selected="true"] {
+        color: var(--kd-fg);
+        border-bottom-color: var(--kd-accent);
+        background: color-mix(in srgb, var(--kd-accent) 9%, transparent);
+      }
+      .komodo-tabbar .oc-sdk-tab-count {
+        min-width: 20px;
+        text-align: center;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: var(--kd-muted-bg);
+        font-size: 11px;
+      }
+
+      /* ---- Split ---- */
+      .komodo-split {
+        flex: 1 1 auto;
+        display: flex;
+        min-height: 0;
+      }
+      .komodo-list-pane {
+        flex: 0 0 36%;
+        min-width: 248px;
+        max-width: 460px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border-right: 1px solid var(--kd-line);
+        background: color-mix(in srgb, var(--kd-muted-bg) 45%, transparent);
+      }
+      .komodo-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        flex: 0 0 auto;
+        background: var(--kd-bg);
+        border-bottom: 1px solid var(--kd-line-soft);
+      }
+      .komodo-toolbar-row {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+        padding: 8px var(--kd-space-3);
+      }
+      .komodo-count {
+        font-size: var(--kd-font-xs);
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--kd-muted);
+      }
+      .komodo-search-row {
+        padding: 0 var(--kd-space-3) var(--kd-space-2);
+      }
+      .komodo-list-body {
+        flex: 1 1 auto;
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+      .komodo-list-content {
+        padding: 6px var(--kd-space-2) 24px;
+      }
+      .komodo-load-more {
+        display: flex;
+        justify-content: center;
+        padding: 10px 0 4px;
+      }
+
+      /* Kit list rows: status dot via leading + :has() tone tint. */
+      .komodo-list-content .oc-sdk-list {
+        gap: 2px;
+      }
+      .komodo-list-content .oc-sdk-row {
+        border-radius: var(--kd-radius-sm);
+        border: 1px solid transparent;
+        padding: 8px 10px;
+        transition: background 120ms ease, border-color 120ms ease;
+      }
+      .komodo-list-content .oc-sdk-row:hover {
+        background: var(--interactive-hover, rgba(127, 127, 127, 0.1));
+      }
+      .komodo-list-content .oc-sdk-row[data-active="true"],
+      .komodo-list-content .oc-sdk-row[aria-selected="true"] {
+        background: var(--interactive-selection, rgba(127, 127, 127, 0.14));
+        border-color: var(--kd-line);
+      }
+      .komodo-list-content .oc-sdk-row-lead {
+        width: 12px;
+        font-size: 10px;
+        line-height: 1;
+        color: var(--kd-muted);
+      }
+      .komodo-list-content .oc-sdk-row:has(.oc-sdk-badge[data-tone="success"]) .oc-sdk-row-lead {
+        color: var(--kd-success);
+      }
+      .komodo-list-content .oc-sdk-row:has(.oc-sdk-badge[data-tone="error"]) .oc-sdk-row-lead {
+        color: var(--kd-error);
+      }
+      .komodo-list-content .oc-sdk-row:has(.oc-sdk-badge[data-tone="warning"]) .oc-sdk-row-lead {
+        color: var(--kd-warning);
+      }
+      .komodo-list-content .oc-sdk-row:has(.oc-sdk-badge[data-tone="info"]) .oc-sdk-row-lead {
+        color: var(--kd-info);
+      }
+      .komodo-list-content .oc-sdk-row-title {
+        font-weight: 550;
+        font-size: var(--kd-font-md);
+      }
+      .komodo-list-content .oc-sdk-row-sub {
+        color: var(--kd-muted);
+        margin-top: 1px;
+      }
+      .komodo-list-content .oc-sdk-badge {
+        border-radius: 999px;
+      }
+
+      /* ---- Detail ---- */
+      .komodo-detail-pane {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: auto;
+        padding: var(--kd-space-4) var(--kd-space-5) 56px;
+        scrollbar-width: thin;
+      }
+      .komodo-detail {
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-3);
+        max-width: 860px;
+        animation: kd-rise 160ms ease-out;
+      }
+      @keyframes kd-rise {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .komodo-hero {
+        position: sticky;
+        top: calc(-1 * var(--kd-space-4));
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-2);
+        padding: var(--kd-space-4);
+        margin: calc(-1 * var(--kd-space-4)) calc(-1 * var(--kd-space-5)) 0;
+        padding-left: var(--kd-space-5);
+        padding-right: var(--kd-space-5);
+        background: color-mix(in srgb, var(--kd-bg) 88%, transparent);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--kd-line-soft);
+      }
+      .komodo-hero-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--kd-space-3);
+      }
+      .komodo-hero-titles {
+        min-width: 0;
+      }
+      .komodo-hero-kicker {
+        margin: 0 0 2px;
+        font-size: var(--kd-font-xs);
+        font-weight: 650;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--kd-muted);
+      }
+      .komodo-h2 {
+        margin: 0;
+        font-size: var(--kd-font-xl);
+        font-weight: 650;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        overflow-wrap: anywhere;
+      }
+      .komodo-hero-sub {
+        margin: 3px 0 0;
+        font-size: var(--kd-font-sm);
+        color: var(--kd-muted);
+        overflow-wrap: anywhere;
+      }
+      .komodo-hero-side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        flex: 0 0 auto;
+      }
+      .komodo-hero-meta {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+      }
+      .komodo-updated {
+        font-size: var(--kd-font-xs);
+        color: var(--kd-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .komodo-hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--kd-space-2);
+      }
+      .komodo-action-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .komodo-action-divider {
+        width: 1px;
+        align-self: stretch;
+        background: var(--kd-line);
+        margin: 2px 2px;
+      }
+
+      .komodo-h3 {
+        margin: 0;
+        font-size: var(--kd-font-xs);
+        font-weight: 650;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--kd-muted);
+      }
+      .komodo-card {
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-3);
+        padding: var(--kd-space-4);
+        border: 1px solid var(--kd-line);
+        border-radius: var(--kd-radius);
+        background: var(--kd-elevated);
+        box-shadow: var(--kd-shadow);
+      }
+      .komodo-section {
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-2);
+        padding: var(--kd-space-4);
+        border: 1px solid var(--kd-line);
+        border-radius: var(--kd-radius);
+        background: var(--kd-elevated);
+      }
+      .komodo-section-head {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+      }
+      .komodo-section-head .komodo-spacer {
+        flex: 1 1 auto;
+      }
+      .komodo-section-sub {
+        margin: 0;
+        font-size: var(--kd-font-sm);
+        color: var(--kd-muted);
+      }
+      .komodo-muted {
+        margin: 0;
+        font-size: var(--kd-font-sm);
+        line-height: 1.45;
+        color: var(--kd-muted);
+        overflow-wrap: anywhere;
+      }
+      .komodo-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: var(--kd-space-2);
+      }
+      .komodo-stat {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 10px 12px;
+        border: 1px solid var(--kd-line-soft);
+        border-radius: var(--kd-radius-sm);
+        background: var(--kd-muted-bg);
+        min-width: 0;
+      }
+      .komodo-stat-label {
+        font-size: 10px;
+        font-weight: 650;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--kd-muted);
+      }
+      .komodo-stat-value {
+        font-size: var(--kd-font-lg);
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      .komodo-stat-sub {
+        font-size: var(--kd-font-xs);
+        color: var(--kd-muted);
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      .komodo-stat[data-tone="error"] .komodo-stat-value {
+        color: var(--kd-error);
+      }
+      .komodo-stat[data-tone="warning"] .komodo-stat-value {
+        color: var(--kd-warning);
+      }
+      .komodo-stat[data-tone="success"] .komodo-stat-value {
+        color: var(--kd-success);
+      }
+
+      /* Key-value rows + container rows (replace mountText blobs). */
+      .komodo-kv {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--kd-line-soft);
+        border-radius: var(--kd-radius-sm);
+        overflow: hidden;
+      }
+      .komodo-kv-row {
+        display: flex;
+        gap: var(--kd-space-3);
+        padding: 7px 12px;
+        font-size: var(--kd-font-sm);
+        align-items: baseline;
+      }
+      .komodo-kv-row + .komodo-kv-row {
+        border-top: 1px solid var(--kd-line-soft);
+      }
+      .komodo-kv-key {
+        flex: 0 0 132px;
+        color: var(--kd-muted);
+        font-weight: 550;
+      }
+      .komodo-kv-val {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+      }
+      .komodo-kv-val.mono {
+        font-family: var(--kd-mono);
+        font-size: var(--kd-font-sm);
+      }
+      .komodo-pill-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .komodo-container-row {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+        padding: 7px 10px;
+        border-radius: var(--kd-radius-sm);
+      }
+      .komodo-container-row:hover {
+        background: var(--interactive-hover, rgba(127, 127, 127, 0.1));
+      }
+      .komodo-dot {
+        flex: 0 0 auto;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--kd-muted);
+      }
+      .komodo-dot[data-tone="success"] {
+        background: var(--kd-success);
+      }
+      .komodo-dot[data-tone="error"] {
+        background: var(--kd-error);
+      }
+      .komodo-dot[data-tone="warning"] {
+        background: var(--kd-warning);
+      }
+      .komodo-dot[data-tone="info"] {
+        background: var(--kd-info);
+      }
+      .komodo-container-name {
+        font-weight: 550;
+        font-size: var(--kd-font-md);
+        overflow-wrap: anywhere;
+      }
+      .komodo-container-sub {
+        font-size: var(--kd-font-xs);
+        color: var(--kd-muted);
+        font-family: var(--kd-mono);
+        overflow-wrap: anywhere;
+      }
+
+      /* Trends */
+      .komodo-trends {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: var(--kd-space-2);
+      }
+      .komodo-trend {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px 8px;
+        border: 1px solid var(--kd-line-soft);
+        border-radius: var(--kd-radius-sm);
+        background: var(--kd-muted-bg);
+        min-width: 0;
+      }
+      .komodo-trend-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--kd-space-2);
+      }
+      .komodo-trend-label {
+        font-size: 10px;
+        font-weight: 650;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--kd-muted);
+      }
+      .komodo-trend-value {
+        font-family: var(--kd-mono);
+        font-size: var(--kd-font-md);
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+      .komodo-trend[data-tone="warning"] .komodo-trend-value {
+        color: var(--kd-warning);
+      }
+      .komodo-trend[data-tone="error"] .komodo-trend-value {
+        color: var(--kd-error);
+      }
+      .komodo-trend-foot {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--kd-space-2);
+        font-size: 10px;
+        color: var(--kd-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .komodo-sparkline,
+      .komodo-bars {
+        display: block;
+        width: 100%;
+        height: 64px;
+      }
+      .komodo-bars {
+        height: 68px;
+      }
+      .komodo-sparkline-grid {
+        stroke: var(--kd-line);
+        stroke-width: 1;
+        opacity: 0.55;
+      }
+      .komodo-sparkline-line {
+        fill: none;
+        stroke: var(--kd-accent);
+        stroke-width: 1.8;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+        vector-effect: non-scaling-stroke;
+      }
+      .komodo-trend[data-tone="warning"] .komodo-sparkline-line {
+        stroke: var(--kd-warning);
+      }
+      .komodo-trend[data-tone="error"] .komodo-sparkline-line {
+        stroke: var(--kd-error);
+      }
+      .komodo-sparkline-area {
+        fill: var(--kd-accent);
+        opacity: 0.13;
+      }
+      .komodo-trend[data-tone="warning"] .komodo-sparkline-area {
+        fill: var(--kd-warning);
+      }
+      .komodo-trend[data-tone="error"] .komodo-sparkline-area {
+        fill: var(--kd-error);
+      }
+      .komodo-sparkline-dot {
+        fill: var(--kd-accent);
+      }
+      .komodo-bar {
+        fill: var(--kd-accent);
+        opacity: 0.75;
+      }
+      .komodo-inline-select {
+        max-width: 220px;
+      }
+
+      /* Log viewer */
+      .komodo-log-card {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--kd-line);
+        border-radius: var(--kd-radius);
+        background: var(--kd-elevated);
+      }
+      .komodo-log-toolbar {
+        position: sticky;
+        top: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+        flex-wrap: wrap;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--kd-line-soft);
+        background: var(--kd-elevated);
+        z-index: 1;
+      }
+      .komodo-log-toolbar .komodo-search-row {
+        padding: 0;
+        flex: 1 1 180px;
+        min-width: 160px;
+      }
+      .komodo-log-meta {
+        font-size: var(--kd-font-xs);
+        color: var(--kd-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .komodo-log {
+        max-height: 340px;
+        overflow: auto;
+        padding: 6px 0;
+        font-family: var(--kd-mono);
+        font-size: var(--kd-font-sm);
+        line-height: 1.55;
+        scrollbar-width: thin;
+      }
+      .komodo-log[data-wrap="false"] .komodo-log-line-text {
+        white-space: pre;
+      }
+      .komodo-log-line {
+        display: flex;
+        gap: 10px;
+        padding: 0 12px;
+        align-items: baseline;
+      }
+      .komodo-log-line:hover {
+        background: var(--interactive-hover, rgba(127, 127, 127, 0.12));
+      }
+      .komodo-log-line-num {
+        flex: 0 0 44px;
+        text-align: right;
+        user-select: none;
+        color: var(--kd-muted);
+        opacity: 0.7;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .komodo-log-line-text {
+        flex: 1 1 auto;
+        min-width: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .komodo-log-line[data-tone="error"] .komodo-log-line-text {
+        color: var(--kd-error);
+      }
+      .komodo-log-line[data-tone="error"] {
+        background: color-mix(in srgb, var(--kd-error) 8%, transparent);
+      }
+      .komodo-log-line[data-tone="warn"] .komodo-log-line-text {
+        color: var(--kd-warning);
+      }
+      .komodo-log-empty {
+        padding: 16px;
+        font-family: var(--kd-sans);
+        color: var(--kd-muted);
+      }
+
+      /* Runs */
+      .komodo-runs {
+        margin: 0;
+      }
+      .komodo-runs .oc-sdk-row {
+        border-radius: var(--kd-radius-sm);
+      }
+      .komodo-runs .oc-sdk-row:hover {
+        background: var(--interactive-hover, rgba(127, 127, 127, 0.1));
+      }
+      .komodo-item-row {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+        padding: 8px 10px;
+        border: 1px solid var(--kd-line-soft);
+        border-radius: var(--kd-radius-sm);
+        background: var(--kd-muted-bg);
+      }
+      .komodo-item-row + .komodo-item-row {
+        margin-top: 6px;
+      }
+      .komodo-item-main {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .komodo-item-title {
+        font-size: var(--kd-font-md);
+        font-weight: 550;
+        overflow-wrap: anywhere;
+      }
+
+      /* Banner / progress / empty polish */
+      .komodo-detail .oc-sdk-banner,
+      .komodo-setup .oc-sdk-banner,
+      .komodo-list-content .oc-sdk-banner {
+        border-radius: var(--kd-radius-sm);
+      }
+      .komodo-detail .oc-sdk-progress {
+        padding: 10px 12px;
+        border: 1px solid var(--kd-line-soft);
+        border-radius: var(--kd-radius-sm);
+        background: var(--kd-muted-bg);
+      }
+      .komodo-poll-live {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+      }
+      .komodo-pulse {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--kd-info);
+        animation: kd-pulse 1.2s ease-in-out infinite;
+        flex: 0 0 auto;
+      }
+      @keyframes kd-pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.45;
+          transform: scale(0.8);
+        }
+      }
+
+      /* Skeletons */
+      .komodo-skeleton {
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-2);
+        padding: 4px 2px;
+      }
+      .komodo-skeleton-row,
+      .komodo-skeleton-card {
+        border-radius: var(--kd-radius-sm);
+        background: linear-gradient(
+          100deg,
+          var(--kd-muted-bg) 40%,
+          color-mix(in srgb, var(--kd-muted-bg) 55%, var(--kd-fg) 8%) 50%,
+          var(--kd-muted-bg) 60%
+        );
+        background-size: 200% 100%;
+        animation: kd-shimmer 1.3s linear infinite;
+      }
+      .komodo-skeleton-row {
+        height: 52px;
+      }
+      .komodo-skeleton-card {
+        height: 96px;
+      }
+      @keyframes kd-shimmer {
+        from {
+          background-position: 180% 0;
+        }
+        to {
+          background-position: -80% 0;
+        }
+      }
+
+      /* Setup */
+      .komodo-setup {
+        width: 100%;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: var(--kd-space-6) var(--kd-space-4) 56px;
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-3);
+        overflow: auto;
+        animation: kd-rise 160ms ease-out;
+      }
+      .komodo-setup-hero {
+        display: flex;
+        gap: var(--kd-space-3);
+        align-items: flex-start;
+        padding: var(--kd-space-4);
+        border: 1px solid var(--kd-line);
+        border-radius: var(--kd-radius);
+        background: var(--kd-elevated);
+        box-shadow: var(--kd-shadow);
+      }
+      .komodo-setup-hero .komodo-mark {
+        width: 32px;
+        height: 32px;
+        font-size: 17px;
+        border-radius: 9px;
+      }
+      .komodo-setup-hero h2 {
+        margin: 0;
+        font-size: var(--kd-font-lg);
+        font-weight: 650;
+      }
+      .komodo-setup-hero p {
+        margin: 4px 0 0;
+        font-size: var(--kd-font-sm);
+        color: var(--kd-muted);
+      }
+      .komodo-setup-errors {
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-2);
+      }
+      .komodo-fields {
+        display: flex;
+        flex-direction: column;
+        gap: var(--kd-space-3);
+      }
+
+      .komodo-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--kd-space-2);
+      }
+
+      .komodo-centering {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 32px;
+      }
+      .komodo-empty-hint {
+        margin: 4px 0 0;
+        font-size: var(--kd-font-xs);
+        color: var(--kd-muted);
+      }
+
+      /* Dialog */
+      .komodo-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(0, 0, 0, 0.48);
+        animation: kd-fade 140ms ease-out;
+      }
+      @keyframes kd-fade {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      .komodo-dialog {
+        width: 100%;
+        max-width: 430px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 20px;
+        border: 1px solid var(--kd-line);
+        border-radius: var(--radius, var(--oc-radius, 12px));
+        background: var(--surface-elevated, var(--oc-elevated, #1d1d1d));
+        color: var(--surface-elevated-foreground, var(--oc-elevated-fg, inherit));
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+        animation: kd-pop 150ms ease-out;
+      }
+      @keyframes kd-pop {
+        from {
+          opacity: 0;
+          transform: translateY(6px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .komodo-dialog-kicker {
+        display: flex;
+        align-items: center;
+        gap: var(--kd-space-2);
+      }
+      .komodo-dialog-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--kd-muted-bg);
+        font-size: 15px;
+        flex: 0 0 auto;
+      }
+      .komodo-dialog[data-danger="true"] .komodo-dialog-icon {
+        background: color-mix(in srgb, var(--kd-error) 14%, transparent);
+        color: var(--kd-error);
+      }
+      .komodo-dialog-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 650;
+      }
+      .komodo-dialog-body {
+        margin: 0;
+        font-size: var(--kd-font-md);
+        line-height: 1.5;
+      }
+      .komodo-dialog-note {
+        margin: 0;
+        padding: 8px 10px;
+        font-size: var(--kd-font-sm);
+        line-height: 1.45;
+        border-radius: var(--kd-radius-sm);
+        border: 1px solid var(--kd-line-soft);
+        background: var(--kd-muted-bg);
+        color: var(--kd-muted);
+      }
+      .komodo-dialog[data-danger="true"] .komodo-dialog-note {
+        border-color: color-mix(in srgb, var(--kd-error) 35%, transparent);
+        color: var(--kd-fg);
+        background: color-mix(in srgb, var(--kd-error) 8%, transparent);
+      }
+      .komodo-dialog-require {
+        margin-top: 2px;
+      }
+      .komodo-dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: var(--kd-space-2);
+        margin-top: 8px;
+      }
+      .komodo-kbd-hint {
+        margin-right: auto;
+        font-size: var(--kd-font-xs);
+        color: var(--kd-muted);
+      }
+      .komodo-kbd-hint kbd {
+        font-family: var(--kd-mono);
+        font-size: 11px;
+        padding: 1px 5px;
+        border: 1px solid var(--kd-line);
+        border-bottom-width: 2px;
+        border-radius: 5px;
+      }
+
+      @media (max-width: 760px) {
+        .komodo-split {
+          flex-direction: column;
+        }
+        .komodo-list-pane {
+          flex: 0 0 auto;
+          max-width: none;
+          max-height: 42%;
+          border-right: 0;
+          border-bottom: 1px solid var(--kd-line);
+        }
+        .komodo-detail-pane {
+          padding: var(--kd-space-3) var(--kd-space-3) 48px;
+        }
+        .komodo-hero {
+          margin: calc(-1 * var(--kd-space-3)) calc(-1 * var(--kd-space-3)) 0;
+          padding-left: var(--kd-space-3);
+          padding-right: var(--kd-space-3);
+        }
+        .komodo-kv-key {
+          flex-basis: 104px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .komodo-overlay,
+        .komodo-dialog,
+        .komodo-detail,
+        .komodo-setup,
+        .komodo-pulse,
+        .komodo-skeleton-row,
+        .komodo-skeleton-card {
+          animation: none !important;
+          transition: none !important;
+        }
+        .komodo-list-content .oc-sdk-row {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="main.js"></script>
+  </body>
+</html>

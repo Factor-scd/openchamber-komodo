@@ -1,0 +1,100 @@
+{
+  "name": "openchamber-komodo",
+  "version": "2.0.0",
+  "license": "AGPL-3.0-or-later",
+  "author": "Matt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Factor-scd/openchamber-komodo.git",
+    "directory": "extensions/komodo"
+  },
+  "homepage": "https://github.com/Factor-scd/openchamber-komodo/tree/main/extensions/komodo#readme",
+  "private": true,
+  "type": "module",
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": { "openchamber": ">=2.4.0" },
+    "contributes": {
+      "panel": { "id": "komodo", "name": "Komodo", "icon": "icon.svg", "entry": "panel/index.html" },
+      "background": { "entry": "background/index.html" },
+      "attach": "panel",
+      "page": true,
+      "statusSection": {
+        "entry": "status/index.html",
+        "title": "Komodo",
+        "height": 180,
+        "defaultExpanded": false,
+        "requiresProject": false
+      },
+      "service": { "entry": "service/main.js", "runtime": "host" },
+      "commands": [
+        { "name": "stack", "description": "Attach a Komodo stack by name, e.g. /stack rallypoint" },
+        { "name": "build", "description": "Attach a Komodo build by name, e.g. /build astrolabe" },
+        { "name": "deploy", "description": "Attach a Komodo deployment by name, e.g. /deploy astrolabe-api" },
+        { "name": "repo", "description": "Attach a Komodo repo by name, e.g. /repo komodo-mcp-server" },
+        { "name": "procedure", "description": "Attach a Komodo procedure by name, e.g. /procedure deploy-all" }
+      ],
+      "tools": [
+        {
+          "match": "mcp.komodo.komodo_list",
+          "name": "Komodo · list",
+          "icon": "icon.svg",
+          "title": "Komodo list: {input.resource_type}",
+          "output": "json"
+        },
+        {
+          "match": "mcp.komodo.komodo_list_detail",
+          "name": "Komodo · detail",
+          "icon": "icon.svg",
+          "title": "Komodo detail: {input.list_type}",
+          "output": "json"
+        },
+        {
+          "match": "mcp.komodo.komodo_get",
+          "name": "Komodo · get",
+          "icon": "icon.svg",
+          "title": "Komodo: {input.resource_type} {input.id}",
+          "output": "json"
+        },
+        {
+          "match": "mcp.komodo.komodo_summary",
+          "name": "Komodo · summary",
+          "icon": "icon.svg",
+          "title": "Komodo summary: {input.resource_type}",
+          "output": "json"
+        },
+        {
+          "match": "mcp.komodo.komodo_execute",
+          "name": "Komodo · run",
+          "icon": "icon.svg",
+          "title": "Komodo {input.operation}",
+          "subtitle": "{input.id}",
+          "output": "json"
+        },
+        {
+          "match": "mcp.komodo.komodo_logs",
+          "name": "Komodo · logs",
+          "icon": "icon.svg",
+          "title": "Komodo logs: {input.resource_type} {input.id}",
+          "output": "text"
+        },
+        {
+          "match": "mcp.komodo.komodo_resource_logs",
+          "name": "Komodo · logs",
+          "icon": "icon.svg",
+          "title": "Komodo logs: {input.resource}",
+          "output": "text"
+        },
+        {
+          "match": "mcp.komodo.komodo_updates",
+          "name": "Komodo · updates",
+          "icon": "icon.svg",
+          "title": "Komodo updates",
+          "output": "json"
+        },
+        { "match": "mcp.komodo.*", "name": "Komodo", "icon": "icon.svg", "output": "auto" }
+      ]
+    }
+  },
+  "dependencies": { "@openchamber/sdk": "^2.5.0" }
+}
