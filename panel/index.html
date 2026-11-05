@@ -570,11 +570,15 @@
       }
       .komodo-trend-foot {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
-        gap: var(--kd-space-2);
+        gap: 2px var(--kd-space-2);
         font-size: 10px;
         color: var(--kd-muted);
         font-variant-numeric: tabular-nums;
+      }
+      .komodo-trend-foot > span {
+        white-space: nowrap;
       }
       .komodo-sparkline,
       .komodo-bars {

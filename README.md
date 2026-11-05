@@ -5,6 +5,20 @@ panel in the rail: servers, stacks, deployments, builds, repos, procedures,
 actions, containers and update history. It adds usage trends, log search, a
 Work Status health strip, and a small set of confirm-gated actions.
 
+## Screenshots
+
+**Servers** — live resources, trends and the containers on the host:
+
+![Komodo panel: server detail](docs/screenshots/panel-servers.png)
+
+**Stacks** — state, server/repo, matched deployments and service logs:
+
+![Komodo panel: stack detail and logs](docs/screenshots/panel-stacks.png)
+
+**Work Status** — fleet counts and a one-line verdict in the chat:
+
+![Komodo Work Status strip](docs/screenshots/work-status.png)
+
 ## How it works
 
 The extension has four parts:

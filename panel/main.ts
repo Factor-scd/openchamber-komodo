@@ -1339,7 +1339,7 @@ const buildRows = (tab: TabId, items: unknown[]): ListItem[] => {
       return (items as ServerListItem[]).map((item) => ({
         id: item.id,
         title: item.name,
-        subtitle: joinParts([item.info?.address, item.info?.region]) || item.info?.state || 'No address reported',
+        subtitle: joinParts([item.info?.address, item.info?.region]) || 'No address reported',
         leading: DOT,
         badge: { label: item.info?.state || 'unknown', tone: badgeToneForState(item.info?.state) },
         meta: item.info?.region || undefined,
@@ -1718,7 +1718,7 @@ const renderServerDetail = (parent: HTMLElement, detail: ServerDetail): void => 
   const info = detail.server.info;
   const state = tabState.servers;
   const subtitle =
-    joinParts([info?.address, info?.region], ' · ') || info?.state || 'No address reported';
+    joinParts([info?.address, info?.region], ' · ') || 'No address reported';
   heroHeader(parent, {
     kicker: 'Server',
     title: detail.server.name,
