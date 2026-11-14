@@ -1,6 +1,6 @@
 {
   "name": "openchamber-komodo",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "AGPL-3.0-or-later",
   "author": "Matt",
   "repository": {
@@ -22,9 +22,9 @@
       "statusSection": {
         "entry": "status/index.html",
         "title": "Komodo",
-        "height": 180,
+        "height": 280,
         "defaultExpanded": false,
-        "requiresProject": false
+        "requiresProject": true
       },
       "service": { "entry": "service/main.js", "runtime": "host" },
       "commands": [

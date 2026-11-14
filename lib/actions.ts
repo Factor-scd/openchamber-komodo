@@ -4,6 +4,8 @@
 // present in the service's execute whitelist. A mismatch would otherwise only
 // surface when a user pressed the button.
 
+import type { PinKind } from './pins.ts';
+
 export type ActionSpec = {
   rpc: string;
   label: string;
@@ -124,3 +126,31 @@ export const RUN_ACTION: ActionSpec = {
   label: 'Run action',
   consequence: 'Komodo runs the action with its configured arguments.',
 };
+
+// ---- Project view ----------------------------------------------------------
+
+/**
+ * Forward-only actions offered inline in the Work Status section. Stop,
+ * Destroy and Clone stay in the resource's own tab: the section is a glance,
+ * not a control room.
+ */
+export const PROJECT_ACTIONS: Record<PinKind, readonly ActionSpec[]> = {
+  stacks: STACK_ACTIONS.filter((action) => action.rpc === 'DeployStack' || action.rpc === 'PullStack'),
+  builds: [RUN_BUILD],
+  repos: REPO_ACTIONS.filter((action) => action.rpc === 'BuildRepo' || action.rpc === 'PullRepo'),
+  deployments: DEPLOYMENT_ACTIONS.filter(
+    (action) => action.rpc === 'Deploy' || action.rpc === 'PullDeployment' || action.rpc === 'RestartDeployment',
+  ),
+};
+
+const PARAM_KEY: Record<PinKind, string> = {
+  stacks: 'stack',
+  builds: 'build',
+  repos: 'repo',
+  deployments: 'deployment',
+};
+
+/** RPC params for a pinned resource kind. Core names the id field per kind. */
+export const actionParamsFor = (kind: PinKind, id: string): Record<string, unknown> => ({
+  [PARAM_KEY[kind]]: id,
+});

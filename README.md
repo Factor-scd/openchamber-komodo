@@ -3,7 +3,7 @@
 An OpenChamber v2 extension that puts a [Komodo](https://komo.do) Core server
 panel in the rail: servers, stacks, deployments, builds, repos, procedures,
 actions, containers and update history. It adds usage trends, log search, a
-Work Status health strip, and a small set of confirm-gated actions.
+project-aware Work Status section, and a small set of confirm-gated actions.
 
 ## Screenshots
 
@@ -15,9 +15,12 @@ Work Status health strip, and a small set of confirm-gated actions.
 
 ![Komodo panel: stack detail and logs](docs/screenshots/panel-stacks.png)
 
-**Work Status** — fleet counts and a one-line verdict in the chat:
+**Work Status** — the project's Komodo resources, verdict and inline actions:
 
-![Komodo Work Status strip](docs/screenshots/work-status.png)
+![Komodo Work Status section](docs/screenshots/work-status.png)
+
+The screenshot still shows the earlier fleet-wide strip; the current section is
+project-scoped (see [Work Status section](#work-status-section)).
 
 ## How it works
 
@@ -27,11 +30,12 @@ The extension has four parts:
   calls the local service through `host.serviceRequest`.
 - `background/` — a hidden page that resolves `/stack`, `/build`, `/deploy`,
   `/repo` and `/procedure` into attach chips without booting the panel.
-- `status/` — a compact Work Status section in the chat that reads the same
-  service and summarises fleet health.
+- `status/` — the Work Status section: it detects the open project, lists the
+  Komodo resources that belong to it, and offers their forward-only actions.
 - `service/main.js` — a loopback HTTP server the host spawns. It owns the config
-  file and the API key, and forwards a **whitelisted** set of Komodo RPC calls
-  over the configured HTTP(S) endpoint.
+  file and the API key, forwards a **whitelisted** set of Komodo RPC calls over
+  the configured HTTP(S) endpoint, and reads the open project's git metadata for
+  the Work Status section.
 
 The stored API key never enters the panel, the background resolver or the
 status frame: it lives in the service's config file and is never returned by
@@ -56,6 +60,15 @@ The extension targets OpenChamber **2.4.0 or newer** because the Work Status
 section (`contributes.statusSection`) ships in that release. The panel itself
 degrades gracefully on older hosts, but the manifest will refuse to install.
 
+### Runtime support
+
+OpenChamber loads extensions in its **web and desktop** apps. The mobile app
+marks the extension catalog unsupported, so no extension — this one included —
+runs there; that is a host rule, not a build choice. The panel and the Work
+Status section are laid out for narrow widths anyway: the two panes stack, rows
+and action clusters wrap, and touch targets grow on coarse pointers, so the web
+UI stays usable on a phone-sized viewport.
+
 ## Config
 
 Path: `~/.config/openchamber-komodo/config.json`. The **service** creates the
@@ -78,6 +91,44 @@ or invalid.
 `POST /config` accepts a patch. A blank or absent `apiKey` / `apiSecret` keeps
 the stored value, so one half of the pair can be rotated without the panel ever
 seeing the other half.
+
+## Project detection
+
+The Work Status section is project-scoped: the section only appears while a
+project is open (`statusSection.requiresProject`). It asks the service to read
+git facts for the directory the host handed it:
+
+```http
+POST /project
+{ "directory": "/home/you/projects/astrolabe" }
+
+200 { "directory": "...", "isGit": true, "root": "...", "commonDir": "...",
+      "branch": "main", "remotes": [{ "name": "origin", "url": "git@host:owner/repo.git" }] }
+```
+
+The directory must be absolute and must exist; git runs with a 2 s timeout and
+returns metadata only — remote URLs, the repo root, the shared common dir and
+the checked-out branch. A non-git folder (or a host without git) answers
+`isGit: false`, and matching falls back to the folder name.
+
+Matching, strongest evidence first:
+
+| Evidence | Rule |
+|---|---|
+| pin | the user pinned the resource in the rail panel |
+| repo | the resource's `repo` equals a remote's `owner/repo` (case-insensitive) |
+| relation | a deployment of a matched build (`build_id`), or of a matched stack (`<stack>-<service>`) |
+| name | the stack/resource is named like the repo or the checkout folder |
+
+Host names only add confidence. A Gitea instance is routinely
+`git.example.com` over HTTPS and `gitssh.example.com` over SSH, so Komodo stores
+one while the checkout uses the other; the path stays the real key. Every remote
+is scored and `origin` wins ties, so a personal fork with an upstream remote
+still finds the upstream's resources.
+
+Pins live in extension storage, keyed by the repository's shared git common dir
+so every worktree of a project shares them, capped at 20 per project. A pinned
+resource that no longer exists in Komodo stays visible until it is unpinned.
 
 ## RPC whitelist
 
@@ -155,11 +206,31 @@ visible even on a busy Core where 100 newer updates belong to other resources.
 
 ### Work Status section
 
-The chat's Work Status panel gets a **Komodo** strip: Core version, healthy /
-total counts for servers, stacks, deployments, builds, repos and actions, and
-a one-line health verdict. It refreshes every 60 seconds while visible and
-never shows credentials. An unreadable config file is reported with the service
-message instead of a bare "not configured".
+The chat's Work Status panel gets a **Komodo** strip that follows the open
+project rather than the whole fleet. It shows the detected `owner/repo` and
+branch, how the resources were found (`pinned`, `repo match`, `name match`,
+`no match`, `no git`), a one-line verdict, and up to four resource rows:
+
+- **Stacks** — state, server, service count, image updates waiting.
+- **Builds** — version, last built, whether new commits are waiting.
+- **Repos** — server, last pull, whether new commits are waiting.
+- **Deployments** — state, server, image, image update.
+
+Each row carries the forward-only actions for its kind: Redeploy/Pull for a
+stack, Run build for a build, Build/Pull for a repo, Deploy/Pull/Restart for a
+deployment. Confirmation happens inline in the row — a fixed overlay would be
+clipped by the section's 320 px ceiling — and Stop, Destroy and Clone stay in
+their own tab. While an action runs the row shows live `GetUpdate` status. The
+update id is written to storage, so collapsing the section and reopening it
+resumes the progress display instead of forgetting the run.
+
+Rows beyond four fold behind "N more". The section refreshes every 60 seconds
+while visible, has its own Refresh, and **Send to agent** writes a plain-text
+project summary into the composer. With no project open the section is hidden;
+with a project but no match it stays and points at the panel's Pin action.
+
+Pins are set from a resource's detail view in the rail panel (**Pin to
+project**); pinned rows sort first in their tab and are labelled `pinned`.
 
 ### Attaching resources and handing context to the agent
 
@@ -182,6 +253,14 @@ no-op.
 - **Deployment → stack** matching is name-based. Komodo has no `stack_id` on a
   deployment, so the panel matches `<stack>-<service>` and shows a best-effort
   list.
+- **Project name matching** is exact (case-insensitive) and only a fallback;
+  projects whose checkout folder and repo name differ from every Komodo name
+  need a pin.
+- **Project detection** considers the first 100 resources of each kind, the same
+  page the panel lists. A resource beyond that page cannot be auto-matched, only
+  pinned.
+- **The Work Status section** shows four rows before folding; the frame is
+  capped at 320 px, so longer projects scroll.
 - The panel shows the first 100 resources per page and offers **Load more**;
   slash commands resolve against the first 100 names.
 

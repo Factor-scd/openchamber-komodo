@@ -53,13 +53,13 @@ describe('Komodo Manifest', () => {
     expect(existsSync(resolve(extensionRoot, 'background/index.html'))).toBe(true);
   });
 
-  it('declares a Work Status section page', () => {
+  it('declares a project-scoped Work Status section page', () => {
     expect(contributes.statusSection).toEqual({
       entry: 'status/index.html',
       title: 'Komodo',
-      height: 180,
+      height: 280,
       defaultExpanded: false,
-      requiresProject: false,
+      requiresProject: true,
     });
     expect(existsSync(resolve(extensionRoot, 'status/index.html'))).toBe(true);
   });

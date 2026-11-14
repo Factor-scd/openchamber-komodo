@@ -80,11 +80,20 @@ const makeRes = (): MockRes => {
 
 const authHeaders = { authorization: 'Bearer test-token' };
 
+/**
+ * Evaluated at module load: `it.skipIf` decides at registration time, before
+ * `beforeAll` runs, so the git probe cannot live there.
+ */
+const HAS_GIT = Bun.spawnSync(['git', '--version']).exitCode === 0;
+
 let dir: string;
 let validConfigFile: string;
 let missingConfigFile: string;
 let saveConfigFile: string;
 let invalidSaveConfigFile: string;
+let plainProjectDir: string;
+let gitRepoDir: string;
+let gitRepoRoot: string;
 let normalizeParams: (name: string, params?: Record<string, unknown>) => Record<string, unknown>;
 
 const call = async (reqOptions: MockReqOptions): Promise<MockRes> => {
@@ -111,6 +120,23 @@ beforeAll(async () => {
     JSON.stringify({ baseUrl: 'https://komodo.example.com', apiKey: 'key-1234', apiSecret: 'secret-5678' }),
     'utf8',
   );
+
+  plainProjectDir = path.join(dir, 'plain-project');
+  await fs.mkdir(plainProjectDir);
+
+  gitRepoDir = path.join(dir, 'git-project');
+  await fs.mkdir(gitRepoDir);
+  Bun.spawnSync(['git', 'init', '-q', gitRepoDir]);
+  Bun.spawnSync([
+    'git',
+    '-C',
+    gitRepoDir,
+    'remote',
+    'add',
+    'origin',
+    'git@giteassh.buzzbee.dev:BuzzbeeSCD/astrolabe.git',
+  ]);
+  gitRepoRoot = await fs.realpath(gitRepoDir);
 
   process.env.OPENCHAMBER_SERVICE_PORT = '12345';
   process.env.OPENCHAMBER_SERVICE_TOKEN = 'test-token';
@@ -378,6 +404,100 @@ describe('Komodo Service', () => {
       body: JSON.stringify({ baseUrl: 'https://komodo.example.com' }),
     });
     expect(res.status).toBe(401);
+  });
+
+  it('rejects a non-POST /project', async () => {
+    const res = await call({ headers: authHeaders, url: '/project', method: 'GET' });
+    expect(res.status).toBe(405);
+  });
+
+  it('requires the bearer token on /project', async () => {
+    const res = await call({
+      url: '/project',
+      method: 'POST',
+      body: JSON.stringify({ directory: plainProjectDir }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a /project body without a directory', async () => {
+    const res = await call({
+      headers: authHeaders,
+      url: '/project',
+      method: 'POST',
+      body: JSON.stringify({ nope: true }),
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.parse(res.body)).toEqual({ error: 'invalid-body' });
+  });
+
+  it('rejects a relative or missing directory', async () => {
+    const relative = await call({
+      headers: authHeaders,
+      url: '/project',
+      method: 'POST',
+      body: JSON.stringify({ directory: 'relative/path' }),
+    });
+    expect(relative.status).toBe(400);
+    expect(JSON.parse(relative.body).error).toBe('invalid-directory');
+
+    const missing = await call({
+      headers: authHeaders,
+      url: '/project',
+      method: 'POST',
+      body: JSON.stringify({ directory: path.join(dir, 'does-not-exist') }),
+    });
+    expect(missing.status).toBe(400);
+    expect(JSON.parse(missing.body).error).toBe('invalid-directory');
+  });
+
+  it('rejects a path that is not a directory', async () => {
+    const res = await call({
+      headers: authHeaders,
+      url: '/project',
+      method: 'POST',
+      body: JSON.stringify({ directory: validConfigFile }),
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.parse(res.body).error).toBe('invalid-directory');
+  });
+
+  it('reports a non-git directory as isGit:false', async () => {
+    const res = await call({
+      headers: authHeaders,
+      url: '/project',
+      method: 'POST',
+      body: JSON.stringify({ directory: plainProjectDir }),
+    });
+    expect(res.status).toBe(200);
+    const body = JSON.parse(res.body) as { isGit: boolean; remotes: unknown[] };
+    expect(body.isGit).toBe(false);
+    expect(body.remotes).toEqual([]);
+  });
+
+  it.skipIf(!HAS_GIT)('reads the root, common dir, branch and remotes of a git repo', async () => {
+    const res = await call({
+      headers: authHeaders,
+      url: '/project',
+      method: 'POST',
+      body: JSON.stringify({ directory: gitRepoDir }),
+    });
+    expect(res.status).toBe(200);
+    const body = JSON.parse(res.body) as {
+      isGit: boolean;
+      root: string;
+      commonDir: string;
+      branch: string | null;
+      remotes: Array<{ name: string; url: string }>;
+    };
+    expect(body.isGit).toBe(true);
+    expect(body.root).toBe(gitRepoRoot);
+    expect(path.isAbsolute(body.commonDir)).toBe(true);
+    expect(body.remotes).toEqual([
+      { name: 'origin', url: 'git@giteassh.buzzbee.dev:BuzzbeeSCD/astrolabe.git' },
+    ]);
+    // A fresh repo's branch name depends on the host's init.defaultBranch.
+    expect(body.branch === null || typeof body.branch === 'string').toBe(true);
   });
 
   it('narrows a ListUpdates query to the target fields', () => {

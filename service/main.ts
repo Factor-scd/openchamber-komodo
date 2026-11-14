@@ -2,6 +2,7 @@ import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { ConfigError, configPath, loadConfig, mergeConfig, writeConfig } from '../lib/config.ts';
+import { detectProject, ProjectPathError } from '../lib/git-project.ts';
 import { clampResponse, createKomodoClient, KomodoError } from '../lib/komodo.ts';
 import { EXECUTE_WHITELIST, READ_WHITELIST } from '../lib/rpc.ts';
 import type { KomodoConfig, KomodoConfigPatch, RpcRequest, ServiceStatus } from '../lib/types.ts';
@@ -236,6 +237,40 @@ const handleSaveConfig = async (req: http.IncomingMessage, res: http.ServerRespo
   }
 };
 
+/**
+ * Read-only git facts for the open project. The panel and the status frame both
+ * pass the directory the host gave them; the directory is validated and resolved
+ * before git runs, and only remote URLs, the root, the common dir and the branch
+ * come back.
+ */
+const handleProject = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
+  let body: unknown;
+  try {
+    body = JSON.parse(await readBody(req));
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) {
+      json(res, 413, { error: error.message });
+      return;
+    }
+    json(res, 400, { error: 'invalid-json' });
+    return;
+  }
+  if (!isRecord(body) || typeof body.directory !== 'string') {
+    json(res, 400, { error: 'invalid-body' });
+    return;
+  }
+
+  try {
+    json(res, 200, await detectProject(body.directory));
+  } catch (error) {
+    if (error instanceof ProjectPathError) {
+      json(res, 400, { error: 'invalid-directory', message: error.message });
+      return;
+    }
+    json(res, 500, { error: errorMessage(error) });
+  }
+};
+
 const handleRpc = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
   let raw: string;
   try {
@@ -334,6 +369,12 @@ const route = async (req: http.IncomingMessage, res: http.ServerResponse): Promi
   if (url.pathname === '/rpc') {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST');
     await handleRpc(req, res);
+    return;
+  }
+
+  if (url.pathname === '/project') {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST');
+    await handleProject(req, res);
     return;
   }
 

@@ -73,6 +73,17 @@ import {
   STACK_ACTIONS,
   type ActionSpec,
 } from '../lib/actions.ts';
+import {
+  hasPin,
+  parsePinsForProject,
+  pinKey,
+  pinnedIdsFor,
+  serializePins,
+  togglePin,
+  type PinKind,
+  type ProjectPin,
+} from '../lib/pins.ts';
+import { projectKeyOf } from '../lib/project-match.ts';
 import type {
   Action,
   ActionListItem,
@@ -91,6 +102,7 @@ import type {
   Procedure,
   ProcedureListItem,
   ProcedureListItemInfo,
+  ProjectDetection,
   Repo,
   RepoListItem,
   RepoListItemInfo,
@@ -390,6 +402,13 @@ let status: ServiceStatus | null = null;
 let activeTab: TabId = 'servers';
 let initialItem: AttachIssueRequest | null = null;
 
+// Project context for pins. The directory comes from the host; the git facts
+// come from the service, because this frame has no filesystem capability.
+let projectDirectory: string | null = null;
+let projectDetection: ProjectDetection | null = null;
+let projectPins: ProjectPin[] = [];
+let projectLoadToken = 0;
+
 let panelRoot: HTMLElement | null = null;
 let bodySlot: Slot | null = null;
 let statusBadge: BadgeHandle | null = null;
@@ -439,6 +458,110 @@ const badgeForStatus = (): { label: string; tone: PanelTone } => {
   return status.coreVersion
     ? { label: `v${status.coreVersion}`, tone: 'success' }
     : { label: 'connected', tone: 'success' };
+};
+
+// ---- Project pins ---------------------------------------------------------
+
+const projectKey = (): string | null =>
+  projectKeyOf({ detection: projectDetection, directory: projectDirectory });
+
+const isPinnableTab = (tab: TabId): tab is PinKind =>
+  tab === 'stacks' || tab === 'builds' || tab === 'repos' || tab === 'deployments';
+
+const pinnedIdsForTab = (tab: TabId): Set<string> =>
+  isPinnableTab(tab) ? pinnedIdsFor(projectPins, tab) : new Set<string>();
+
+/**
+ * Resolve the open project's git facts and its pins. The host supplies the
+ * directory; the service reads git; storage holds the pins. A failure in any
+ * step degrades to "no pins", never to a broken panel.
+ */
+const loadProject = async (directory: string | null): Promise<void> => {
+  projectLoadToken += 1;
+  const token = projectLoadToken;
+  projectDirectory = directory;
+  projectDetection = null;
+  projectPins = [];
+  if (!directory) return;
+
+  try {
+    const detection = await service.project(directory);
+    if (token !== projectLoadToken) return;
+    projectDetection = detection;
+  } catch {
+    if (token !== projectLoadToken) return;
+    projectDetection = null;
+  }
+
+  const key = projectKey();
+  if (!key) return;
+  try {
+    const stored = await host.storage.get(pinKey(key));
+    if (token !== projectLoadToken) return;
+    projectPins = parsePinsForProject(stored, key);
+  } catch {
+    if (token !== projectLoadToken) return;
+    projectPins = [];
+  }
+};
+
+const toggleResourcePin = async (kind: PinKind, id: string, name: string): Promise<void> => {
+  const key = projectKey();
+  if (!key) {
+    await toast('error', 'Open a project before pinning a Komodo resource.');
+    return;
+  }
+  const previous = projectPins;
+  const wasPinned = hasPin(previous, kind, id);
+  projectPins = togglePin(previous, { kind, id, name });
+  try {
+    await host.storage.set(pinKey(key), serializePins(key, projectPins));
+  } catch (error) {
+    projectPins = previous;
+    await toast('error', `Could not save the pin: ${describeError(error)}`);
+    return;
+  }
+  await toast(
+    'success',
+    wasPinned ? `${name} unpinned from this project` : `${name} pinned to this project`,
+  );
+  paintList();
+  paintDetail();
+};
+
+const pinHeroAction = (kind: PinKind, id: string, name: string): HeroAction => ({
+  label: hasPin(projectPins, kind, id) ? 'Unpin from project' : 'Pin to project',
+  variant: 'ghost',
+  disabled: projectKey() === null,
+  onClick: () => void toggleResourcePin(kind, id, name),
+});
+
+const samePins = (left: readonly ProjectPin[], right: readonly ProjectPin[]): boolean =>
+  left.length === right.length &&
+  left.every((pin, index) => {
+    const other = right[index];
+    return other !== undefined && other.kind === pin.kind && other.id === pin.id;
+  });
+
+/**
+ * Re-read the pins without re-running git. The status frame can unpin a
+ * resource while the panel stays mounted, so the 30 s list refresh also pulls
+ * the stored pins and repaints when they changed.
+ */
+const refreshPins = async (): Promise<void> => {
+  const key = projectKey();
+  if (!key) return;
+  try {
+    const next = parsePinsForProject(await host.storage.get(pinKey(key)), key);
+    if (samePins(next, projectPins)) return;
+    projectPins = next;
+    if (view === 'panel') {
+      paintList();
+      paintDetail();
+    }
+  } catch {
+    // A storage hiccup keeps the pins the panel already has.
+  }
 };
 
 const sectionTitle = (parent: HTMLElement, text: string): HTMLElement => {
@@ -1328,7 +1451,20 @@ const visibleItems = (tab: TabId, state: TabState): unknown[] => {
     if (!isRecord(item)) return null;
     return typeof item.name === 'string' ? item.name : null;
   };
-  return sortByHealth(filtered, stateOf, nameOf);
+  const sorted = sortByHealth(filtered, stateOf, nameOf);
+  const pinned = pinnedIdsForTab(tab);
+  if (pinned.size === 0) return sorted;
+
+  // Pins first, each group keeping the health sort, so the project's own
+  // resources stay on top without hiding anything unhealthy below.
+  const pinnedItems: unknown[] = [];
+  const rest: unknown[] = [];
+  for (const item of sorted) {
+    const id = isRecord(item) && typeof item.id === 'string' ? item.id : null;
+    if (id && pinned.has(id)) pinnedItems.push(item);
+    else rest.push(item);
+  }
+  return [...pinnedItems, ...rest];
 };
 
 const DOT = '●';
@@ -1554,10 +1690,14 @@ const paintListRows = (): void => {
         );
       }
     } else {
+      const pinned = pinnedIdsForTab(activeTab);
+      const rows = buildRows(activeTab, visible).map((row) =>
+        pinned.has(row.id) ? { ...row, subtitle: joinParts(['pinned', row.subtitle]) } : row,
+      );
       slot.add(
         mountList(content, {
           ariaLabel: meta.label,
-          items: buildRows(activeTab, visible),
+          items: rows,
           selectedId: state.selectedId,
           onSelect: (id) => selectItem(id),
         }),
@@ -2044,6 +2184,7 @@ const renderStackDetail = (parent: HTMLElement, detail: StackDetail, state: TabS
         disabled: state.actionBusy,
         onClick: () => void runAction('stacks', action, detail.id, detail.stack.name),
       })),
+      pinHeroAction('stacks', detail.id, detail.stack.name),
       {
         label: 'Send to agent',
         variant: 'ghost' as ButtonVariant,
@@ -2246,6 +2387,7 @@ const renderBuildDetail = (parent: HTMLElement, detail: BuildDetail, state: TabS
       },
     ],
     secondary: [
+      pinHeroAction('builds', detail.id, detail.build.name),
       {
         label: 'Send to agent',
         variant: 'ghost',
@@ -2330,6 +2472,7 @@ const renderDeploymentDetail = (
         disabled: state.actionBusy,
         onClick: () => void runAction('deployments', action, detail.id, detail.deployment.name),
       })),
+      pinHeroAction('deployments', detail.id, detail.deployment.name),
       {
         label: 'Send to agent',
         variant: 'ghost' as ButtonVariant,
@@ -2463,6 +2606,7 @@ const renderRepoDetail = (parent: HTMLElement, detail: RepoDetail, state: TabSta
       },
     ],
     secondary: [
+      pinHeroAction('repos', detail.id, detail.repo.name),
       {
         label: 'Send to agent',
         variant: 'ghost' as ButtonVariant,
@@ -3267,6 +3411,7 @@ const startAutoRefresh = (): void => {
     if (state.loading || state.detailLoading || state.actionBusy) return;
     // Lists only: the detail pane has its own Refresh and may hold a log tail.
     void loadList(activeTab, { force: true });
+    void refreshPins();
   }, AUTO_REFRESH_MS);
 };
 
@@ -3323,7 +3468,27 @@ host.onReady((context) => {
   mounted = true;
   initialItem = attachItemFromContext(context);
   buildShell();
+  // Pins tint the list and the detail hero; resolve them in parallel with the
+  // connection probe and repaint if the panel is already up.
+  void loadProject(context.directory).then(() => {
+    if (view === 'panel') {
+      paintList();
+      paintDetail();
+    }
+  });
   void bootstrap(initialItem);
+});
+
+// Switching project re-keys the pins. The panel stays mounted across a switch,
+// so the repaint is what makes the new project's pins visible.
+host.onDirectory((directory) => {
+  if (!mounted) return;
+  void loadProject(directory).then(() => {
+    if (view === 'panel') {
+      paintList();
+      paintDetail();
+    }
+  });
 });
 
 // A chip clicked while the panel is already open re-targets the selection.
@@ -3345,5 +3510,6 @@ host.onItem((item) => {
 window.addEventListener('pagehide', () => {
   cancelPoll();
   stopAutoRefresh();
+  projectLoadToken += 1;
   host.dispose();
 });

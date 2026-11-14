@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import {
   DEPLOYMENT_ACTIONS,
+  PROJECT_ACTIONS,
   REPO_ACTIONS,
   RUN_ACTION,
   RUN_BUILD,
   RUN_PROCEDURE,
   STACK_ACTIONS,
+  actionParamsFor,
   type ActionSpec,
 } from '../lib/actions.ts';
 import { EXECUTE_WHITELIST, READ_WHITELIST } from '../lib/rpc.ts';
@@ -38,6 +40,40 @@ describe('panel actions', () => {
       expect(action.requireText).toBe(true);
       expect(action.variant).toBe('destructive');
     }
+  });
+});
+
+describe('project actions', () => {
+  const projectActions = Object.values(PROJECT_ACTIONS).flat();
+
+  it('is a forward-only subset of the tab actions', () => {
+    expect(projectActions.map((action) => action.rpc).sort()).toEqual([
+      'BuildRepo',
+      'Deploy',
+      'DeployStack',
+      'PullDeployment',
+      'PullRepo',
+      'PullStack',
+      'RestartDeployment',
+      'RunBuild',
+    ]);
+    for (const action of projectActions) {
+      expect(action.rpc.startsWith('Destroy')).toBe(false);
+      expect(action.requireText).toBeUndefined();
+    }
+  });
+
+  it('is entirely on the execute whitelist', () => {
+    for (const action of projectActions) {
+      expect(EXECUTE_WHITELIST.has(action.rpc)).toBe(true);
+    }
+  });
+
+  it('names the id field Core expects for each kind', () => {
+    expect(actionParamsFor('stacks', 's1')).toEqual({ stack: 's1' });
+    expect(actionParamsFor('builds', 'b1')).toEqual({ build: 'b1' });
+    expect(actionParamsFor('repos', 'r1')).toEqual({ repo: 'r1' });
+    expect(actionParamsFor('deployments', 'd1')).toEqual({ deployment: 'd1' });
   });
 });
 

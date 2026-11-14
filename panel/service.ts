@@ -6,7 +6,7 @@
 
 import { HostRequestError, type HostClient } from '@openchamber/sdk';
 import { HOST_REJECTED_MESSAGE } from '../lib/panel-logic.ts';
-import type { KomodoConfigPatch, ServiceStatus } from '../lib/types.ts';
+import type { KomodoConfigPatch, ProjectDetection, ServiceStatus } from '../lib/types.ts';
 
 /** A service call failure the panel can render (and branch on by `code`). */
 export class PanelError extends Error {
@@ -53,6 +53,8 @@ export type ServiceApi = {
   status: () => Promise<ServiceStatus>;
   read: <T = unknown>(name: string, params?: Record<string, unknown>) => Promise<RpcResult<T>>;
   execute: <T = unknown>(name: string, params?: Record<string, unknown>) => Promise<RpcResult<T>>;
+  /** Read-only git facts for a project directory (see the service's `/project`). */
+  project: (directory: string) => Promise<ProjectDetection>;
   /** Save credentials through the service; blank fields keep the stored value. */
   saveConfig: (patch: KomodoConfigPatch) => Promise<{ baseUrl: string }>;
 };
@@ -121,6 +123,13 @@ export const createService = (host: HostClient): ServiceApi => {
     },
     read: (name, params) => rpc('read', name, params),
     execute: (name, params) => rpc('execute', name, params),
+    project: async (directory) => {
+      const body = await request('POST', '/project', { directory });
+      if (!body || typeof body !== 'object' || typeof (body as ProjectDetection).isGit !== 'boolean') {
+        throw new PanelError('bad-response', 'The Komodo service returned no project details.');
+      }
+      return body as ProjectDetection;
+    },
     saveConfig: async (patch) => {
       const body = await request('POST', '/config', patch);
       if (!body || typeof body !== 'object' || typeof (body as { baseUrl?: unknown }).baseUrl !== 'string') {

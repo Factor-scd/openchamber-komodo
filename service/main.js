@@ -1,7 +1,7 @@
 // extensions/komodo/service/main.ts
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
-import { promises as fs2 } from "node:fs";
+import { promises as fs3 } from "node:fs";
 
 // extensions/komodo/lib/config.ts
 import { promises as fs } from "node:fs";
@@ -93,6 +93,114 @@ var writeConfig = async (config) => {
   } finally {
     await fs.rm(temporary, { force: true }).catch(() => {});
   }
+};
+
+// extensions/komodo/lib/git-project.ts
+import { execFile } from "node:child_process";
+import { promises as fs2 } from "node:fs";
+import path2 from "node:path";
+
+class ProjectPathError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ProjectPathError";
+  }
+}
+var GIT_TIMEOUT_MS = 2000;
+var MAX_GIT_OUTPUT = 64 * 1024;
+var MAX_DIRECTORY_CHARS = 4096;
+var MAX_REMOTES = 20;
+var MAX_URL_CHARS = 2048;
+var runGit = (directory, args) => new Promise((resolve, reject) => {
+  execFile("git", ["-C", directory, ...args], {
+    timeout: GIT_TIMEOUT_MS,
+    maxBuffer: MAX_GIT_OUTPUT,
+    windowsHide: true,
+    encoding: "utf8"
+  }, (error, stdout) => {
+    if (error) {
+      reject(error);
+      return;
+    }
+    resolve(String(stdout ?? "").trim());
+  });
+});
+var resolveProjectDirectory = async (value) => {
+  if (typeof value !== "string")
+    throw new ProjectPathError("directory must be a string");
+  const raw = value.trim();
+  if (!raw)
+    throw new ProjectPathError("directory is required");
+  if (raw.length > MAX_DIRECTORY_CHARS)
+    throw new ProjectPathError("directory is too long");
+  if (raw.includes("\x00"))
+    throw new ProjectPathError("directory contains a null byte");
+  if (!path2.isAbsolute(raw))
+    throw new ProjectPathError("directory must be an absolute path");
+  let real;
+  try {
+    real = await fs2.realpath(raw);
+  } catch {
+    throw new ProjectPathError("directory does not exist");
+  }
+  const stat = await fs2.stat(real).catch(() => null);
+  if (!stat?.isDirectory())
+    throw new ProjectPathError("directory is not a directory");
+  return real;
+};
+var parseRemoteConfig = (output) => {
+  const remotes = [];
+  const seen = new Set;
+  for (const line of output.split(`
+`)) {
+    const match = /^remote\.(.+)\.url\s+(.+)$/.exec(line.trim());
+    if (!match)
+      continue;
+    const name = (match[1] ?? "").trim();
+    const url = (match[2] ?? "").trim();
+    if (!name || !url || url.length > MAX_URL_CHARS)
+      continue;
+    const identity = `${name}:${url}`;
+    if (seen.has(identity))
+      continue;
+    seen.add(identity);
+    remotes.push({ name, url });
+    if (remotes.length >= MAX_REMOTES)
+      break;
+  }
+  return remotes;
+};
+var absoluteFrom = (root, value) => path2.isAbsolute(value) ? value : path2.resolve(root, value);
+var detectProject = async (directory) => {
+  const resolved = await resolveProjectDirectory(directory);
+  const detection = { directory: resolved, isGit: false, remotes: [] };
+  let root;
+  try {
+    root = await runGit(resolved, ["rev-parse", "--show-toplevel"]);
+  } catch {
+    return detection;
+  }
+  if (!root)
+    return detection;
+  detection.isGit = true;
+  detection.root = root;
+  const [commonDir, branch, remoteConfig] = await Promise.allSettled([
+    runGit(resolved, ["rev-parse", "--git-common-dir"]),
+    runGit(resolved, ["rev-parse", "--abbrev-ref", "HEAD"]),
+    runGit(resolved, ["config", "--get-regexp", "^remote\\..*\\.url$"])
+  ]);
+  if (commonDir.status === "fulfilled" && commonDir.value) {
+    detection.commonDir = absoluteFrom(root, commonDir.value);
+  }
+  if (branch.status === "fulfilled" && branch.value && branch.value !== "HEAD") {
+    detection.branch = branch.value;
+  } else {
+    detection.branch = null;
+  }
+  if (remoteConfig.status === "fulfilled") {
+    detection.remotes = parseRemoteConfig(remoteConfig.value);
+  }
+  return detection;
 };
 
 // extensions/komodo/lib/komodo.ts
@@ -327,9 +435,9 @@ var isRecord = (value) => typeof value === "object" && value !== null && !Array.
 var ensureConfigPerms = async () => {
   try {
     const file = configPath();
-    const stat = await fs2.stat(file);
+    const stat = await fs3.stat(file);
     if ((stat.mode & 63) !== 0) {
-      await fs2.chmod(file, 384);
+      await fs3.chmod(file, 384);
     }
   } catch {}
 };
@@ -457,6 +565,32 @@ var handleSaveConfig = async (req, res) => {
     json(res, error instanceof ConfigError ? 400 : 500, { error: errorMessage(error) });
   }
 };
+var handleProject = async (req, res) => {
+  let body;
+  try {
+    body = JSON.parse(await readBody(req));
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) {
+      json(res, 413, { error: error.message });
+      return;
+    }
+    json(res, 400, { error: "invalid-json" });
+    return;
+  }
+  if (!isRecord(body) || typeof body.directory !== "string") {
+    json(res, 400, { error: "invalid-body" });
+    return;
+  }
+  try {
+    json(res, 200, await detectProject(body.directory));
+  } catch (error) {
+    if (error instanceof ProjectPathError) {
+      json(res, 400, { error: "invalid-directory", message: error.message });
+      return;
+    }
+    json(res, 500, { error: errorMessage(error) });
+  }
+};
 var handleRpc = async (req, res) => {
   let raw;
   try {
@@ -546,6 +680,12 @@ var route = async (req, res) => {
     if (req.method !== "POST")
       return methodNotAllowed(res, "POST");
     await handleRpc(req, res);
+    return;
+  }
+  if (url.pathname === "/project") {
+    if (req.method !== "POST")
+      return methodNotAllowed(res, "POST");
+    await handleProject(req, res);
     return;
   }
   if (url.pathname === "/config") {

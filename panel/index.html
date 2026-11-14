@@ -2,6 +2,7 @@
 <html>
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Komodo</title>
     <style>
@@ -48,6 +49,8 @@
         font-size: var(--kd-font-md);
         line-height: 1.45;
         -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
       }
       #root {
         display: flex;
@@ -1018,6 +1021,63 @@
         }
         .komodo-kv-key {
           flex-basis: 104px;
+        }
+      }
+
+      @media (max-width: 480px) {
+        .komodo-header {
+          padding: 8px 10px;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .komodo-tabbar {
+          padding: 6px 10px 0;
+        }
+        .komodo-list-pane {
+          max-height: 38%;
+          min-width: 0;
+        }
+        .komodo-detail-pane {
+          padding: 8px 10px 40px;
+        }
+        .komodo-hero {
+          margin: -8px -10px 0;
+          padding-left: 10px;
+          padding-right: 10px;
+        }
+        .komodo-kv-key {
+          flex-basis: 88px;
+        }
+        .komodo-stat-grid {
+          grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        }
+        .komodo-setup {
+          padding: 18px 10px 48px;
+        }
+        .komodo-dialog {
+          padding: 16px;
+        }
+        .komodo-dialog-actions {
+          flex-wrap: wrap;
+        }
+        .komodo-centering {
+          padding: 16px;
+        }
+      }
+
+      /* Touch density: the desktop kit buttons are 24–32 px tall, which is too
+         small for a phone-sized web view. */
+      @media (pointer: coarse) {
+        .komodo-tabbar .oc-sdk-tab {
+          min-height: 40px;
+          touch-action: manipulation;
+        }
+        .oc-sdk-btn {
+          min-height: 36px;
+          touch-action: manipulation;
+        }
+        .oc-sdk-btn[data-size="xs"] {
+          min-height: 32px;
         }
       }
 

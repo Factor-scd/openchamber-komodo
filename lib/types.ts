@@ -496,3 +496,31 @@ export type ServiceStatus = {
   /** Path the service reads its config from (honours the env override). */
   configPath?: string;
 };
+
+// ---- Project detection -----------------------------------------------------
+
+/** One git remote as the service reports it (unparsed). */
+export type ProjectRemote = {
+  name: string;
+  url: string;
+};
+
+/**
+ * What the service could learn about the project directory. `isGit` is false
+ * when the directory is not a git working tree or git is unavailable; matching
+ * then falls back to the folder name. `commonDir` is shared by every worktree of
+ * the same repository, so it is the stable key for project pins.
+ */
+export type ProjectDetection = {
+  directory: string;
+  isGit: boolean;
+  root?: string;
+  commonDir?: string;
+  branch?: string | null;
+  remotes: ProjectRemote[];
+};
+
+/** `POST /project` request body. */
+export type ProjectRequest = {
+  directory: string;
+};
