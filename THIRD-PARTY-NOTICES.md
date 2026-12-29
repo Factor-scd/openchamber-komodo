@@ -31,6 +31,6 @@ SOFTWARE.
 
 ## Komodo rail icon
 
-`extensions/komodo/icon.svg` is adapted from the [Komodo](https://github.com/moghtech/komodo)
+`icon.svg` is adapted from the [Komodo](https://github.com/moghtech/komodo)
 project favicon, which is licensed under GPL-3.0. GPL-3.0 and this repository's
 AGPL-3.0 are compatible.

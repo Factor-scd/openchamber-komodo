@@ -1,9 +1,9 @@
-// extensions/komodo/service/main.ts
+// service/main.ts
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { promises as fs3 } from "node:fs";
 
-// extensions/komodo/lib/config.ts
+// lib/config.ts
 import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
@@ -95,7 +95,7 @@ var writeConfig = async (config) => {
   }
 };
 
-// extensions/komodo/lib/git-project.ts
+// lib/git-project.ts
 import { execFile } from "node:child_process";
 import { promises as fs2 } from "node:fs";
 import path2 from "node:path";
@@ -203,7 +203,7 @@ var detectProject = async (directory) => {
   return detection;
 };
 
-// extensions/komodo/lib/komodo.ts
+// lib/komodo.ts
 class KomodoError extends Error {
   status;
   body;
@@ -316,7 +316,7 @@ var clampResponse = (value, maxChars = 500000) => {
   };
 };
 
-// extensions/komodo/lib/rpc.ts
+// lib/rpc.ts
 var READ_WHITELIST = new Set([
   "GetVersion",
   "ListServers",
@@ -372,7 +372,7 @@ var EXECUTE_WHITELIST = new Set([
   "RunAction"
 ]);
 
-// extensions/komodo/service/main.ts
+// service/main.ts
 var port = Number(process.env.OPENCHAMBER_SERVICE_PORT);
 var token = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
 if (!port || !token) {

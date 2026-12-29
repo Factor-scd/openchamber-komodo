@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import { requestedGuestCapabilities } from '@openchamber/sdk';
 import { parseManifestJson } from '@openchamber/sdk/schemas';
 import manifest from '../package.json';
-import rootManifest from '../../../package.json';
 
 const openchamber = manifest.openchamber;
 const contributes = openchamber.contributes;
@@ -105,46 +104,8 @@ describe('Komodo Manifest', () => {
     expect(requestedGuestCapabilities(result.manifest.contributes)).toEqual(['service']);
   });
 
-  it('parses the repo-root manifest used for git installs', () => {
-    const result = parseManifestJson(JSON.stringify(rootManifest));
-    expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
-    expect(result.manifest.contributes.panel.id).toBe('komodo');
-    expect(existsSync(resolve(extensionRoot, '../../LICENSE'))).toBe(true);
-    expect(existsSync(resolve(extensionRoot, '../../THIRD-PARTY-NOTICES.md'))).toBe(true);
-  });
-
-  it('keeps the repo-root manifest in sync with this folder', () => {
-    const root = rootManifest.openchamber.contributes;
-    const local = contributes;
-    const icon = 'extensions/komodo/icon.svg';
-
-    expect(rootManifest.version).toBe(manifest.version);
-    expect(rootManifest.license).toBe('AGPL-3.0-or-later');
-    expect(manifest.license).toBe('AGPL-3.0-or-later');
-    expect(rootManifest.openchamber.apiVersion).toBe(openchamber.apiVersion);
-
-    expect(root.panel).toEqual({
-      ...local.panel,
-      icon,
-      entry: 'extensions/komodo/panel/index.html',
-    });
-    expect(root.background).toEqual({ entry: 'extensions/komodo/background/index.html' });
-    expect(root.statusSection).toEqual({
-      ...local.statusSection,
-      entry: 'extensions/komodo/status/index.html',
-    });
-    expect(root.service).toEqual({
-      ...local.service,
-      entry: 'extensions/komodo/service/main.js',
-    });
-    expect(root.attach).toBe(local.attach);
-    expect(root.page).toBe(local.page);
-    expect(root.commands).toEqual(local.commands);
-    expect(root.tools).toEqual(local.tools.map((tool) => ({ ...tool, icon })));
-    expect(rootManifest.openchamber.engines).toEqual(openchamber.engines);
-    const rootRecord = root as Record<string, unknown>;
-    expect(rootRecord.capabilities).toBeUndefined();
-    expect(rootRecord.filesystem).toBeUndefined();
+  it('ships the license and third-party notice at the repository root', () => {
+    expect(existsSync(resolve(extensionRoot, 'LICENSE'))).toBe(true);
+    expect(existsSync(resolve(extensionRoot, 'THIRD-PARTY-NOTICES.md'))).toBe(true);
   });
 });

@@ -45,16 +45,11 @@ bearer token on every request (including `/health`).
 
 ## Install
 
-1. Settings → Extensions → add the repository root (git or zip install) or the
-   `extensions/komodo` folder (local folder install).
+1. Settings → Extensions → add the repository root by git URL or zip, or use
+   **Add → Folder** and point at this repository folder.
 2. Approve the requested permission: the local service. The extension asks for
    no other capability; `service` is derived from `contributes.service`.
 3. Open the Komodo panel and enter the URL and API key pair in the setup view.
-
-This repository holds several extensions. The repository root is also a
-manifest for this extension, so a git URL install of the repo works; a folder
-install can point at `extensions/komodo`. The root `package.json` is the
-workspace manifest plus this extension's entry block.
 
 The extension targets OpenChamber **2.4.0 or newer** because the Work Status
 section (`contributes.statusSection`) ships in that release. The panel itself
@@ -267,21 +262,20 @@ no-op.
 ## Build
 
 ```sh
-bun scripts/bundle-entry.ts --node extensions/komodo/service/main.ts extensions/komodo/service/main.js
-bun scripts/bundle-entry.ts extensions/komodo/panel/main.ts extensions/komodo/panel/main.js
-bun scripts/bundle-entry.ts extensions/komodo/background/main.ts extensions/komodo/background/main.js
-bun scripts/bundle-entry.ts extensions/komodo/status/main.ts extensions/komodo/status/main.js
+bun scripts/bundle-entry.ts --node service/main.ts service/main.js
+bun scripts/bundle-entry.ts panel/main.ts panel/main.js
+bun scripts/bundle-entry.ts background/main.ts background/main.js
+bun scripts/bundle-entry.ts status/main.ts status/main.js
 ```
 
 The first builds the service (`node` target, ESM); the others build the panel,
-background and status pages (IIFE, browser target). All emit committed JS — the
-host never compiles TypeScript. `bun scripts/build-all.ts` builds every
-extension.
+background and status pages (IIFE, browser target). All emit committed JS; the
+host never compiles TypeScript. `bun scripts/build-all.ts` builds every entry.
 
 ## License
 
-AGPL-3.0-or-later. See [LICENSE](../../LICENSE) and
-[THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md). The rail icon is adapted
+AGPL-3.0-or-later. See [LICENSE](LICENSE) and
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The rail icon is adapted
 from the [Komodo](https://github.com/moghtech/komodo) project favicon
 (GPL-3.0); GPL-3.0 and AGPL-3.0 are compatible.
 
